@@ -66,6 +66,7 @@ const NAZVY_POLI: Record<string, string> = {
   delivery_fee: 'Doprava',
   discount: 'Zľava',
   payment_method: 'Platba',
+  paid_at: 'Zaplatené',
 }
 
 export default function DetailPanel({ id, mena, isAdmin, verzia, onClose, onZmena }: Props) {
