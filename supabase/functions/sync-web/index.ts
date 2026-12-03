@@ -1,8 +1,9 @@
 // Supabase Edge Function „sync-web“ – každých 5 minút ju volá plánovač (pg_cron).
 // 1) Načíta celý katalóg z nakolace.sk (Payload /api/produkty, verejné čítanie) a uloží ho do products.
-// 2) Načíta potvrdené objednávky (status = confirmed) od 19. 10. 2026 z /api/objednavky
+// 2) Načíta otvorené objednávky (všetky okrem done a cancelled) od 19. 10. 2026 z /api/objednavky
 //    a /api/objednavky-tort (čítanie s API kľúčom) a NOVÉ vloží do orders + order_items.
 //    Už importovanú objednávku neprepisuje (úpravy v aplikácii ostanú).
+// 3) Ak bola importovaná objednávka na webe zrušená (cancelled), nastaví ju v aplikácii na „zrusena“.
 // Na web nikdy nezapisuje. Volať ju smie iba plánovač so secret kľúčom (hlavička apikey).
 import { withSupabase } from 'npm:@supabase/server@1'
 import {
@@ -58,8 +59,8 @@ export default {
     const teraz = new Date().toISOString()
     const suhrn = {
       produkty: 0,
-      objednavky: { najdene: 0, nove: 0, doplnene_polozky: 0 },
-      torty: { najdene: 0, nove: 0 },
+      objednavky: { najdene: 0, nove: 0, doplnene_polozky: 0, zrusene: 0 },
+      torty: { najdene: 0, nove: 0, zrusene: 0 },
       chyby: [] as string[],
     }
 
@@ -104,9 +105,29 @@ export default {
     }
     const hlavicky = { Authorization: `users API-Key ${kluc}` }
     const filter = {
-      'where[status][equals]': 'confirmed',
+      'where[status][not_in][0]': 'done',
+      'where[status][not_in][1]': 'cancelled',
       'where[createdAt][greater_than_equal]': OBJEDNAVKY_OD,
       sort: 'createdAt',
+    }
+    const filterZrusene = {
+      'where[status][equals]': 'cancelled',
+      'where[createdAt][greater_than_equal]': OBJEDNAVKY_OD,
+    }
+
+    // Webom zrušené objednávky, ktoré sú v aplikácii ešte aktívne → zrusena (iba stav, nič iné).
+    async function zrusZrusene(zdroj: 'web' | 'web-torta', kolekcia: string): Promise<number> {
+      const zrusene = await nacitajVsetko<{ id: string }>(kolekcia, filterZrusene, hlavicky)
+      if (zrusene.length === 0) return 0
+      const { data, error } = await db
+        .from('orders')
+        .update({ status: 'zrusena' })
+        .eq('source', zdroj)
+        .in('external_id', zrusene.map((o) => o.id))
+        .neq('status', 'zrusena')
+        .select('id')
+      if (error) throw error
+      return data?.length ?? 0
     }
 
     const { data: prodData, error: prodErr } = await db.from('products').select('id, slug, allergens')
@@ -186,6 +207,7 @@ export default {
       suhrn.objednavky.najdene = web.length
       suhrn.objednavky.nove = await vlozNove('web', web.map((o) => mapujObjednavku(o, podlaSlugu)))
       suhrn.objednavky.doplnene_polozky = await doplnProdukty(web)
+      suhrn.objednavky.zrusene = await zrusZrusene('web', 'objednavky')
     } catch (e) {
       suhrn.chyby.push(`Objednávky: ${textChyby(e)}`)
     }
@@ -194,6 +216,7 @@ export default {
       const torty = await nacitajVsetko<WebTorta>('objednavky-tort', filter, hlavicky)
       suhrn.torty.najdene = torty.length
       suhrn.torty.nove = await vlozNove('web-torta', torty.map(mapujTortu))
+      suhrn.torty.zrusene = await zrusZrusene('web-torta', 'objednavky-tort')
     } catch (e) {
       suhrn.chyby.push(`Torty: ${textChyby(e)}`)
     }

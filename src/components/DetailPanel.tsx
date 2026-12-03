@@ -97,7 +97,8 @@ export default function DetailPanel({ id, mena, isAdmin, verzia, onClose, onZmen
   const meno = (uid: string | null) => (uid ? mena.get(uid) || '—' : '—')
 
   function popisHistorie(h: ZaznamHistorie): string {
-    const kto = h.kto ? `${meno(h.kto)} · ` : ''
+    // zmena bez používateľa = automatická synchronizácia z webu
+    const kto = h.kto ? `${meno(h.kto)} · ` : d && d.zdroj !== 'telefon' ? 'web · ' : ''
     if (h.polozkaId) {
       const p = d?.polozky.find((x) => x.id === h.polozkaId)
       return `${kto}${p?.nazov || 'položka'} → ${STAVY[h.novy]}`
