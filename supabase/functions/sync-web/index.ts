@@ -21,6 +21,22 @@ const OBJEDNAVKY_OD = '2026-10-19T00:00:00+02:00'
 
 type Strana<T> = { docs: T[]; hasNextPage: boolean; nextPage: number | null }
 
+/** Čitateľný text chyby (chyby Supabase nie sú vždy inštancie Error). */
+function textChyby(e: unknown): string {
+  if (e instanceof Error) return e.message
+  if (e && typeof e === 'object') {
+    const o = e as { message?: unknown; details?: unknown; hint?: unknown; code?: unknown }
+    const casti = [o.code, o.message, o.details, o.hint].filter((x) => typeof x === 'string' && x)
+    if (casti.length) return casti.join(' | ')
+    try {
+      return JSON.stringify(e)
+    } catch {
+      // pokračovať
+    }
+  }
+  return String(e)
+}
+
 async function nacitajVsetko<T>(kolekcia: string, parametre: Record<string, string>, hlavicky: HeadersInit): Promise<T[]> {
   const vysledok: T[] = []
   let strana = 1
@@ -42,7 +58,7 @@ export default {
     const teraz = new Date().toISOString()
     const suhrn = {
       produkty: 0,
-      objednavky: { najdene: 0, nove: 0 },
+      objednavky: { najdene: 0, nove: 0, doplnene_polozky: 0 },
       torty: { najdene: 0, nove: 0 },
       chyby: [] as string[],
     }
@@ -51,13 +67,33 @@ export default {
     try {
       const produkty = await nacitajVsetko<WebProdukt>('produkty', { locale: 'sk' }, {})
       const riadky = produkty.map((p) => mapujProdukt(p, teraz))
-      for (let i = 0; i < riadky.length; i += 100) {
-        const { error } = await db.from('products').upsert(riadky.slice(i, i + 100), { onConflict: 'payload_id' })
-        if (error) throw error
+      // Rovnaký slug pri dvoch produktoch by porušil jedinečnosť → druhý dostane slug null.
+      const videne = new Set<string>()
+      for (const r of riadky) {
+        if (!r.slug) continue
+        if (videne.has(r.slug)) {
+          suhrn.chyby.push(`Katalóg: duplicitný slug „${r.slug}“ (${r.name}) – uložený bez slugu`)
+          r.slug = null
+        } else videne.add(r.slug)
       }
-      suhrn.produkty = riadky.length
+      let ulozene = 0
+      for (let i = 0; i < riadky.length; i += 100) {
+        const davka = riadky.slice(i, i + 100)
+        const { error } = await db.from('products').upsert(davka, { onConflict: 'payload_id' })
+        if (!error) {
+          ulozene += davka.length
+          continue
+        }
+        // Dávka zlyhala → po jednom, aby sme vedeli, ktorý produkt robí problém.
+        for (const r of davka) {
+          const { error: e1 } = await db.from('products').upsert(r, { onConflict: 'payload_id' })
+          if (e1) suhrn.chyby.push(`Katalóg „${r.name}“: ${textChyby(e1)}`)
+          else ulozene++
+        }
+      }
+      suhrn.produkty = ulozene
     } catch (e) {
-      suhrn.chyby.push(`Katalóg: ${e instanceof Error ? e.message : String(e)}`)
+      suhrn.chyby.push(`Katalóg: ${textChyby(e)}`)
     }
 
     // ---------- 2) Objednávky ----------
@@ -74,12 +110,42 @@ export default {
     }
 
     const { data: prodData, error: prodErr } = await db.from('products').select('id, slug, allergens')
-    if (prodErr) suhrn.chyby.push(`Katalóg (čítanie): ${prodErr.message}`)
+    if (prodErr) suhrn.chyby.push(`Katalóg (čítanie): ${textChyby(prodErr)}`)
     const podlaSlugu = new Map<string, ProduktPreObjednavku>(
       (prodData ?? [])
         .filter((p) => p.slug)
         .map((p) => [p.slug as string, { id: p.id as string, allergens: (p.allergens as number[]) ?? [] }]),
     )
+
+    // Už importované webové položky bez produktu (napr. katalóg ešte nebol načítaný):
+    // doplní product_id a alergény – iba prázdne polia, nič iné neprepisuje.
+    async function doplnProdukty(web: WebObjednavka[]): Promise<number> {
+      if (podlaSlugu.size === 0 || web.length === 0) return 0
+      const { data: obj, error } = await db
+        .from('orders')
+        .select('id, external_id, order_items(id, position, product_id, allergens)')
+        .eq('source', 'web')
+        .in('external_id', web.map((o) => o.id))
+      if (error) throw error
+      const podlaId = new Map(web.map((o) => [o.id, o]))
+      let doplnene = 0
+      for (const o of obj ?? []) {
+        const zdroj = podlaId.get(o.external_id as string)
+        if (!zdroj) continue
+        for (const it of (o.order_items ?? []) as { id: string; position: number; product_id: string | null; allergens: number[] | null }[]) {
+          if (it.product_id) continue
+          const slug = (zdroj.items?.[it.position]?.productSlug ?? '').trim()
+          const prod = podlaSlugu.get(slug)
+          if (!prod) continue
+          const zmena: Record<string, unknown> = { product_id: prod.id }
+          if (!it.allergens || it.allergens.length === 0) zmena.allergens = prod.allergens
+          const { error: e } = await db.from('order_items').update(zmena).eq('id', it.id)
+          if (e) suhrn.chyby.push(`Doplnenie položky ${it.id}: ${textChyby(e)}`)
+          else doplnene++
+        }
+      }
+      return doplnene
+    }
 
     async function vlozNove(zdroj: 'web' | 'web-torta', riadky: NovaObjednavkaRiadok[]): Promise<number> {
       if (riadky.length === 0) return 0
@@ -96,7 +162,7 @@ export default {
         if (uz.has(r.objednavka.external_id as string)) continue
         const { data: vlozena, error: e1 } = await db.from('orders').insert(r.objednavka).select('id').single()
         if (e1) {
-          suhrn.chyby.push(`${zdroj} ${r.objednavka.external_number ?? r.objednavka.external_id}: ${e1.message}`)
+          suhrn.chyby.push(`${zdroj} ${r.objednavka.external_number ?? r.objednavka.external_id}: ${textChyby(e1)}`)
           continue
         }
         if (r.polozky.length) {
@@ -106,7 +172,7 @@ export default {
           if (e2) {
             // bez položiek by objednávka bola zavádzajúca → zmazať a skúsiť pri ďalšom behu
             await db.from('orders').delete().eq('id', vlozena.id)
-            suhrn.chyby.push(`${zdroj} ${r.objednavka.external_number ?? r.objednavka.external_id} (položky): ${e2.message}`)
+            suhrn.chyby.push(`${zdroj} ${r.objednavka.external_number ?? r.objednavka.external_id} (položky): ${textChyby(e2)}`)
             continue
           }
         }
@@ -119,8 +185,9 @@ export default {
       const web = await nacitajVsetko<WebObjednavka>('objednavky', filter, hlavicky)
       suhrn.objednavky.najdene = web.length
       suhrn.objednavky.nove = await vlozNove('web', web.map((o) => mapujObjednavku(o, podlaSlugu)))
+      suhrn.objednavky.doplnene_polozky = await doplnProdukty(web)
     } catch (e) {
-      suhrn.chyby.push(`Objednávky: ${e instanceof Error ? e.message : String(e)}`)
+      suhrn.chyby.push(`Objednávky: ${textChyby(e)}`)
     }
 
     try {
@@ -128,7 +195,7 @@ export default {
       suhrn.torty.najdene = torty.length
       suhrn.torty.nove = await vlozNove('web-torta', torty.map(mapujTortu))
     } catch (e) {
-      suhrn.chyby.push(`Torty: ${e instanceof Error ? e.message : String(e)}`)
+      suhrn.chyby.push(`Torty: ${textChyby(e)}`)
     }
 
     return Response.json(suhrn, { status: suhrn.chyby.length ? 207 : 200 })
