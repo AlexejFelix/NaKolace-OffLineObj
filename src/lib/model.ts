@@ -48,6 +48,9 @@ export type PolozkaFormular = {
   cena: number | null
   konfiguracia: string
   alergeny: number[]
+  /** rozpísaný text v poli (aby sa dala písať desatinná čiarka, napr. „2,“ → „2,5“) */
+  cenaText?: string
+  mnozstvoText?: string
 }
 
 export function suma(polozky: PolozkaFormular[]): number {
