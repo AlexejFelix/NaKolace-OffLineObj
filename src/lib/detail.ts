@@ -44,6 +44,8 @@ export type Detail = {
   cisloWeb: string
   poznamkaWeb: string
   webPlatba: WebPlatba | null
+  /** ručne označená ako zaplatená (paid_at) */
+  zaplateneRucne: boolean
   polozky: DetailPolozka[]
   historia: ZaznamHistorie[]
 }
@@ -84,6 +86,7 @@ type RiadokObjednavky = {
   web_payment_method: string | null
   web_payment_status: string | null
   web_paid_at: string | null
+  paid_at: string | null
   order_items: RiadokPolozky[] | null
 }
 
@@ -101,7 +104,7 @@ export async function nacitajDetail(id: string): Promise<Detail | null> {
     supabase
       .from('orders')
       .select(
-        'id, created_at, scheduled_at, fulfillment, customer_name, phone, email, home_address, delivery_address, ico, note, delivery_fee, discount, payment_method, status, completed_by, source, external_number, external_note, web_payment_method, web_payment_status, web_paid_at, order_items(id, product_id, position, name, quantity, unit_price, configuration, allergens, status, made_by)',
+        'id, created_at, scheduled_at, fulfillment, customer_name, phone, email, home_address, delivery_address, ico, note, delivery_fee, discount, payment_method, status, completed_by, source, external_number, external_note, web_payment_method, web_payment_status, web_paid_at, paid_at, order_items(id, product_id, position, name, quantity, unit_price, configuration, allergens, status, made_by)',
       )
       .eq('id', id)
       .maybeSingle(),
@@ -138,6 +141,7 @@ export async function nacitajDetail(id: string): Promise<Detail | null> {
     cisloWeb: o.external_number ?? '',
     poznamkaWeb: o.external_note ?? '',
     webPlatba: webPlatba(o),
+    zaplateneRucne: o.paid_at !== null,
     polozky: [...(o.order_items ?? [])]
       .sort((a, b) => a.position - b.position)
       .map((p) => ({
@@ -165,6 +169,12 @@ export async function nacitajDetail(id: string): Promise<Detail | null> {
 /** Admin: ľubovoľná zmena stavu objednávky (RLS povolí len administrátorovi). */
 export async function nastavStav(id: string, stav: Stav): Promise<void> {
   const { error } = await supabase.from('orders').update({ status: stav }).eq('id', id)
+  if (error) throw error
+}
+
+/** Admin / editor: ručné označenie „Zaplatené“ (alebo jeho zrušenie). */
+export async function nastavZaplatene(id: string, zaplatene: boolean): Promise<void> {
+  const { error } = await supabase.rpc('nastav_zaplatene', { p_id: id, p_zaplatene: zaplatene })
   if (error) throw error
 }
 
