@@ -88,7 +88,9 @@ Utolsó frissítés: 2026-11-02.
 - Gyűjtemények: `produkty` (nyilvánosan olvasható), `objednavky` és `objednavky-tort` (csak belépve; API-kulcs fejléc: `Authorization: users API-Key <kulcs>`, ugyanezt használja a web is: `nakolace-src/src/services/cms.js`).
 - Szerverfüggvény: **`sync-web`** (`supabase/functions/sync-web/index.ts` + `mapovanie.ts`). „Verify JWT with legacy secret” KI; a hívót a `withSupabase({ auth: 'secret:*' })` ellenőrzi (secret kulcs az `apikey` fejlécben).
   - 1) a teljes katalógust upsertolja a `products` táblába (`payload_id` szerint);
-  - 2) a `status = confirmed` (Potvrdená) rendeléseket 2026-10-19-től beszúrja (`orders.source` = `web` / `web-torta`, `external_id`, `external_number`, `external_note`); a már importáltat NEM írja felül;
+  - 2) minden rendelést, ami NEM `done` és NEM `cancelled`, 2026-10-19-től beszúr (`orders.source` = `web` / `web-torta`, `external_id`, `external_number`, `external_note`); a már importáltat NEM írja felül;
+  - 3) ha egy importált rendelés a weben `cancelled` lett, az appban `zrusena` státuszt kap (csak a státusz változik); a webre soha nem ír;
+  - a válasz (`net._http_response`): `{produkty, objednavky:{najdene,nove,doplnene_polozky,zrusene}, torty:{najdene,nove,zrusene}, chyby[]}`, 200 = rendben, 207 = részleges hiba;
   - tételek allergénjei a termékből (`productSlug` → `products.slug`); fizetési mód nincs leképezve, csak az `external_note`-ban („Web: platba online / paid”).
 - Titok (Edge Functions → Secrets): **`PAYLOAD_API_KEY`** = egy csak olvasó (`uzivatel` szerepkörű) CMS-felhasználó API-kulcsa.
 - Időzítés: pg_cron + pg_net, 5 percenként (`sync-web-kazdych-5-minut`), a projekt URL és a secret kulcs a Vaultban (`project_url`, `secret_key`) – lásd a 0005-ös SQL B részét és https://supabase.com/docs/guides/functions/schedule-functions.
