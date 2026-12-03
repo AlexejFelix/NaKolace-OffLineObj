@@ -1,0 +1,70 @@
+.pr-wrap {
+  min-height: 100vh;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 64px 16px;
+  background: var(--bg);
+}
+
+.pr-card {
+  width: 100%;
+  max-width: 400px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.pr-logo {
+  width: 48px;
+  height: 48px;
+  border-radius: 14px;
+  background: var(--brand);
+  color: #ffffff;
+  font-family: var(--font-brand);
+  font-size: 20px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.pr-title {
+  font-size: 28px;
+}
+
+.pr-sub {
+  margin: -8px 0 4px;
+  color: var(--text-muted);
+}
+
+.pr-seg button {
+  font-size: 13px;
+}
+
+.pr-form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.pr-pin {
+  font-size: 22px;
+  letter-spacing: 0.4em;
+}
+
+.pr-hint {
+  margin: -6px 0 0;
+  font-size: 13px;
+  color: var(--danger-text);
+}
+
+.pr-submit {
+  width: 100%;
+}
+
+@media (max-width: 760px) {
+  .pr-wrap {
+    padding: 32px 16px;
+  }
+}

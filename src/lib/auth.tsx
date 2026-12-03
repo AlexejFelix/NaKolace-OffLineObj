@@ -5,7 +5,7 @@ import { supabase } from './supabase'
 export type Profile = {
   id: string
   full_name: string
-  role: 'admin' | 'user'
+  role: 'admin' | 'editor' | 'user'
 }
 
 type AuthState = {
@@ -13,6 +13,10 @@ type AuthState = {
   profile: Profile | null
   loading: boolean
   isAdmin: boolean
+  /** Cukrár s PIN-om: môže upravovať existujúce objednávky, nie vytvárať ani rušiť. */
+  isEditor: boolean
+  /** Admin alebo editor – smie otvoriť „Upraviť“. */
+  mozeUpravovat: boolean
   signOut: () => Promise<void>
 }
 
@@ -58,6 +62,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     profile,
     loading,
     isAdmin: profile?.role === 'admin',
+    isEditor: profile?.role === 'editor',
+    mozeUpravovat: profile?.role === 'admin' || profile?.role === 'editor',
     signOut: async () => {
       await supabase.auth.signOut()
     },

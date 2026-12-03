@@ -22,6 +22,13 @@ function LenAdmin({ children }: { children: ReactNode }) {
   return <>{children}</>
 }
 
+/** Admin alebo editor (cukrár s PIN-om) */
+function MozeUpravovat({ children }: { children: ReactNode }) {
+  const { mozeUpravovat } = useAuth()
+  if (!mozeUpravovat) return <Navigate to="/" replace />
+  return <>{children}</>
+}
+
 export default function App() {
   return (
     <AuthProvider>
@@ -42,9 +49,9 @@ export default function App() {
             <Route
               path="/upravit/:id"
               element={
-                <LenAdmin>
+                <MozeUpravovat>
                   <NovaObjednavka />
-                </LenAdmin>
+                </MozeUpravovat>
               }
             />
             <Route

@@ -33,6 +33,17 @@ export type ZaznamSpravy = {
   chyba: string | null
 }
 
+/** Záznam úpravy objednávky (tabuľka order_edit_log, migrácia 0006). */
+export type ZaznamUpravy = {
+  id: number
+  kedy: Date
+  kto: string | null
+  polia: string[]
+  pridane: string[]
+  odobrate: string[]
+  zmenene: string[]
+}
+
 export type Detail = {
   id: string
   vytvorena: Date
@@ -59,6 +70,7 @@ export type Detail = {
   polozky: DetailPolozka[]
   historia: ZaznamHistorie[]
   spravy: ZaznamSpravy[]
+  upravy: ZaznamUpravy[]
 }
 
 type RiadokPolozky = {
@@ -120,8 +132,20 @@ type RiadokHistorie = {
   changed_at: string
 }
 
+type RiadokUpravy = {
+  id: number
+  changed_by: string | null
+  changed_at: string
+  changes: {
+    fields?: { field: string }[]
+    items_added?: string[]
+    items_removed?: string[]
+    items_changed?: string[]
+  } | null
+}
+
 export async function nacitajDetail(id: string): Promise<Detail | null> {
-  const [obj, hist, spr] = await Promise.all([
+  const [obj, hist, spr, upr] = await Promise.all([
     supabase
       .from('orders')
       .select(
@@ -139,11 +163,18 @@ export async function nacitajDetail(id: string): Promise<Detail | null> {
       .select('id, kind, recipient, sent_by, sent_at, ok, error')
       .eq('order_id', id)
       .order('sent_at'),
+    supabase
+      .from('order_edit_log')
+      .select('id, changed_by, changed_at, changes')
+      .eq('order_id', id)
+      .order('changed_at'),
   ])
 
   if (obj.error) throw obj.error
   if (hist.error) throw hist.error
   if (spr.error) throw spr.error
+  // Tabuľka order_edit_log pribudne až migráciou 0006 – ak ešte neexistuje, história úprav je prázdna.
+  const upravyData = upr.error ? [] : ((upr.data ?? []) as RiadokUpravy[])
   if (!obj.data) return null
 
   const o = obj.data as RiadokObjednavky
@@ -198,6 +229,15 @@ export async function nacitajDetail(id: string): Promise<Detail | null> {
       komu: m.recipient,
       ok: m.ok,
       chyba: m.error,
+    })),
+    upravy: upravyData.map((u) => ({
+      id: u.id,
+      kedy: new Date(u.changed_at),
+      kto: u.changed_by,
+      polia: (u.changes?.fields ?? []).map((f) => f.field),
+      pridane: u.changes?.items_added ?? [],
+      odobrate: u.changes?.items_removed ?? [],
+      zmenene: u.changes?.items_changed ?? [],
     })),
   }
 }
