@@ -1,7 +1,7 @@
 # Projekttérkép – Telefonické objednávky (nakolace.sk)
 
 Mi hol van, mi mivel kapcsolódik, és milyen tanulságokat vontunk le. A funkcionális követelmények a `SPECIFIKACIO.md`-ben vannak; ez a fájl a működés és a környezet leírása.
-Utolsó frissítés: 2026-11-02.
+Utolsó frissítés: 2026-12-03.
 
 ## Munkaszabályok (a tulajdonos kérése)
 - Magyarul, tegezve, tömören. Találgatni tilos: ha valami nem biztos, kérdezni kell, vagy elsődleges forrásból ellenőrizni.
@@ -35,10 +35,11 @@ Utolsó frissítés: 2026-11-02.
 | `src/main.tsx` | Betöltés: Source Serif 4 betűtípus (fontsource), `index.css`, `ui.css` |
 | `src/index.css` | Színek és betűk (`--brand #860f7a`, `--accent #19caf2` stb.) |
 | `src/ui.css` | Közös osztályok: `.btn*`, `.card`, `.field`, `.input`, `.seg`, `.choice`, `.tag`, `.alg`, `.notice*` |
-| `src/App.tsx` | Útvonalak: `/prihlasenie`; védett: `/` (napi nézet), `/nova` (csak admin), `/kalendar` és `/tlac` (még üres) |
+| `src/App.tsx` | Útvonalak: `/prihlasenie`; védett: `/` (napi nézet), `/nova` (csak admin), `/upravit/:id` (admin és editor), `/kalendar` és `/tlac` (még üres) |
 | `src/components/Layout.*` | Oldalsáv (desktop), alsó sáv + „+” gomb (mobil, ≤760px) |
 | `src/lib/supabase.ts` | Supabase kliens a `.env.local`-ból (`VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`) |
-| `src/lib/auth.tsx` | `useAuth()`: session, profil, `isAdmin`, kijelentkezés |
+| `src/lib/auth.tsx` | `useAuth()`: session, profil, `isAdmin`, `isEditor`, `mozeUpravovat` (admin vagy editor), kijelentkezés |
+| `src/pages/Prihlasenie.*` | Belépés két módon: „E-mail a heslo” vagy „Prihlásenie PIN-om” (név + 6 számjegyű PIN) |
 | `src/lib/model.ts` | Allergének (EU 14), fizetési módok, státuszok, szállítás: 5,40 €, 70 €-tól ingyenes |
 | `src/lib/objednavky.ts` | ±30 perces ütközésellenőrzés, mentés `create_order` RPC-vel |
 | `src/lib/den.ts` | Egy nap rendeléseinek betöltése, segédfüggvények, szlovák számalakok (`tvar`) |
@@ -55,7 +56,7 @@ Utolsó frissítés: 2026-11-02.
 - Projekt: **NaKolace-Objednavky**, ref `neymfrficyfktiiemstg`, NEOFEN szervezet, **ingyenes csomag**.
   - Egy hét használat nélkül szünetel; a dashboardon kell újraindítani.
 - Dashboard: `https://supabase.com/dashboard/project/neymfrficyfktiiemstg`
-- Az SQL-t a dashboard **SQL Editorában** futtatjuk. Lefutott: `0001_alap_sema.sql`, `0002_create_order.sql`, `0003_order_messages.sql` (csak a `claude/email-smtp` ágon van fájlként), `0004_update_order.sql`. `0005_katalog_web.sql` (A rész: szerkezet; B rész: Vault + cron, kézzel lefuttatva), `0007_web_platba.sql` (2026-12-03).
+- Az SQL-t a dashboard **SQL Editorában** futtatjuk. Lefutott: `0001_alap_sema.sql`, `0002_create_order.sql`, `0003_order_messages.sql` (csak a `claude/email-smtp` ágon van fájlként), `0004_update_order.sql`. `0005_katalog_web.sql` (A rész: szerkezet; B rész: Vault + cron, kézzel lefuttatva), `0007_web_platba.sql` (2026-12-03). Új: `0006_editor_pin.sql` – **két külön futtatás** (A rész: `editor` érték az enumba; B rész: minden más), mert az új enum-értéket nem lehet ugyanabban a tranzakcióban használni (PostgreSQL, ALTER TYPE).
 
 **Táblák**
 - `profiles`
@@ -64,10 +65,21 @@ Utolsó frissítés: 2026-11-02.
 - `order_items`
 - `order_status_log` (trigger tölti)
 - `order_messages` (elküldött e-mailek; csak a szerverfüggvény ír bele)
+- `order_edit_log` (rendelés-szerkesztések: ki, mikor, mit; csak az `update_order` ír bele; 0006)
 
 **RLS:** olvasni minden bejelentkezett felhasználó tud. Írni csak admin, kivéve:
 - `mark_order_done` és `mark_item_done`: minden felhasználó (security definer, a saját nevével);
-- `create_order`: csak admin.
+- `create_order`: csak admin;
+- `update_order`: admin és editor (security definer, a státuszt soha nem módosítja, minden változást az `order_edit_log`-ba ír).
+
+**Szerepkörök (`profiles.role`)**
+- `admin`: minden.
+- `editor` (cukrász, PIN-nel lép be): meglévő rendelést szerkeszthet (Upraviť), tételt/rendelést „Hotová”-ra állíthat. NEM hozhat létre rendelést, nem állíthat „Skontrolovaná”-t, nem törölhet/mondhat le (Zrušiť).
+- `user`: olvas + „Hotová”.
+
+**PIN-es belépés**
+- A PIN-es felhasználó a Supabase-ben: e-mail `<meno>@pin.nakolace.sk`, jelszó = a 6 számjegyű PIN. Létrehozás: Authentication → Users, utána a szerepkör és név SQL-lel (sablon a 0006 végén).
+- Feltétel: a projekt Auth beállításaiban a jelszó minimális hossza legfeljebb 6 legyen (még ellenőrizendő).
 
 **Szerverfüggvény (Edge Function) – e-mail-küldés**
 - Slug: **`quick-endpoint`**. A dashboard automatikusan adta ezt a nevet, és utólag nem módosítható. A kód: `supabase/functions/quick-endpoint/` (`index.ts` + `smtp.ts`). Az app így hívja: `supabase.functions.invoke('quick-endpoint')`.
