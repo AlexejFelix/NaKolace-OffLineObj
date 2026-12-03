@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { ALERGENY, PLATBY, euro } from '../lib/model'
+import { ALERGENY, PLATBY, euro, popisWebPlatby } from '../lib/model'
 import { naKluc } from '../lib/den'
 import { nacitajDetail, sumaPoloziek, sumaSpolu, type Detail } from '../lib/detail'
 import './Tlac.css'
@@ -25,6 +25,13 @@ function datumCas(d: Date | null): string {
     hour: '2-digit',
     minute: '2-digit',
   }).format(d)
+}
+
+/** Pri webovej objednávke stav platby z webu (zaplatené → netreba inkasovať), inak spôsob platby. */
+function textPlatby(d: Detail): string {
+  const web = popisWebPlatby(d.webPlatba)
+  if (web) return d.webPlatba?.stav === 'paid' ? `${web.text} – neinkasovať` : web.text
+  return PLATBY.find((p) => p.kod === d.platba)?.nazov ?? '—'
 }
 
 function mnozstvoText(n: number): string {
@@ -81,7 +88,7 @@ function List({ d, kompakt = false }: { d: Detail; kompakt?: boolean }) {
         )}
         <div>
           <dt>Platba</dt>
-          <dd>{PLATBY.find((p) => p.kod === d.platba)?.nazov ?? '—'}</dd>
+          <dd>{textPlatby(d)}</dd>
         </div>
         {d.poznamka && (
           <div className="pp-span-2">

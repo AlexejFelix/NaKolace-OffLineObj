@@ -1,5 +1,6 @@
 import { supabase } from './supabase'
-import { euro, type Platba, type Prevzatie, type Stav, type Zdroj } from './model'
+import { euro, type Platba, type Prevzatie, type Stav, type WebPlatba, type Zdroj } from './model'
+import { webPlatba } from './den'
 
 export type DetailPolozka = {
   id: string
@@ -42,6 +43,7 @@ export type Detail = {
   zdroj: Zdroj
   cisloWeb: string
   poznamkaWeb: string
+  webPlatba: WebPlatba | null
   polozky: DetailPolozka[]
   historia: ZaznamHistorie[]
 }
@@ -79,6 +81,9 @@ type RiadokObjednavky = {
   source: Zdroj | null
   external_number: string | null
   external_note: string | null
+  web_payment_method: string | null
+  web_payment_status: string | null
+  web_paid_at: string | null
   order_items: RiadokPolozky[] | null
 }
 
@@ -96,7 +101,7 @@ export async function nacitajDetail(id: string): Promise<Detail | null> {
     supabase
       .from('orders')
       .select(
-        'id, created_at, scheduled_at, fulfillment, customer_name, phone, email, home_address, delivery_address, ico, note, delivery_fee, discount, payment_method, status, completed_by, source, external_number, external_note, order_items(id, product_id, position, name, quantity, unit_price, configuration, allergens, status, made_by)',
+        'id, created_at, scheduled_at, fulfillment, customer_name, phone, email, home_address, delivery_address, ico, note, delivery_fee, discount, payment_method, status, completed_by, source, external_number, external_note, web_payment_method, web_payment_status, web_paid_at, order_items(id, product_id, position, name, quantity, unit_price, configuration, allergens, status, made_by)',
       )
       .eq('id', id)
       .maybeSingle(),
@@ -132,6 +137,7 @@ export async function nacitajDetail(id: string): Promise<Detail | null> {
     zdroj: o.source ?? 'telefon',
     cisloWeb: o.external_number ?? '',
     poznamkaWeb: o.external_note ?? '',
+    webPlatba: webPlatba(o),
     polozky: [...(o.order_items ?? [])]
       .sort((a, b) => a.position - b.position)
       .map((p) => ({

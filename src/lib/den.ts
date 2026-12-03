@@ -1,5 +1,5 @@
 import { supabase } from './supabase'
-import type { Prevzatie, Stav, Zdroj } from './model'
+import type { Prevzatie, Stav, WebPlatba, Zdroj } from './model'
 
 export type DenPolozka = {
   id: string
@@ -25,6 +25,7 @@ export type DenObjednavka = {
   completedBy: string | null
   zdroj: Zdroj
   cisloWeb: string
+  webPlatba: WebPlatba | null
   polozky: DenPolozka[]
 }
 
@@ -53,7 +54,23 @@ type RiadokObjednavky = {
   completed_by: string | null
   source: Zdroj | null
   external_number: string | null
+  web_payment_method: string | null
+  web_payment_status: string | null
+  web_paid_at: string | null
   order_items: RiadokPolozky[] | null
+}
+
+export function webPlatba(o: {
+  web_payment_method: string | null
+  web_payment_status: string | null
+  web_paid_at: string | null
+}): WebPlatba | null {
+  if (!o.web_payment_status && !o.web_payment_method) return null
+  return {
+    sposob: o.web_payment_method,
+    stav: o.web_payment_status,
+    kedy: o.web_paid_at ? new Date(o.web_paid_at) : null,
+  }
 }
 
 export function zaciatokDna(d: Date): Date {
@@ -87,7 +104,7 @@ export async function nacitajRozsah(od: Date, doDna: Date): Promise<DenObjednavk
   const { data, error } = await supabase
     .from('orders')
     .select(
-      'id, scheduled_at, customer_name, phone, delivery_address, fulfillment, status, delivery_fee, discount, completed_by, source, external_number, order_items(id, position, name, quantity, unit_price, configuration, allergens, status, made_by)',
+      'id, scheduled_at, customer_name, phone, delivery_address, fulfillment, status, delivery_fee, discount, completed_by, source, external_number, web_payment_method, web_payment_status, web_paid_at, order_items(id, position, name, quantity, unit_price, configuration, allergens, status, made_by)',
     )
     .gte('scheduled_at', od.toISOString())
     .lt('scheduled_at', doDna.toISOString())
@@ -109,6 +126,7 @@ export async function nacitajRozsah(od: Date, doDna: Date): Promise<DenObjednavk
     completedBy: o.completed_by,
     zdroj: o.source ?? 'telefon',
     cisloWeb: o.external_number ?? '',
+    webPlatba: webPlatba(o),
     polozky: [...(o.order_items ?? [])]
       .sort((a, b) => a.position - b.position)
       .map((p) => ({

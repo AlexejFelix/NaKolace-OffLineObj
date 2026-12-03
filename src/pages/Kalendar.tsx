@@ -17,6 +17,7 @@ import {
 } from '../lib/den'
 import DetailPanel from '../components/DetailPanel'
 import WebTag from '../components/WebTag'
+import PlatbaTag from '../components/PlatbaTag'
 import './Kalendar.css'
 
 type Pohlad = 'tyzden' | 'mesiac'
@@ -77,7 +78,7 @@ function Polozka({ o, onOpen, kompakt }: { o: DenObjednavka; onOpen: (id: string
         )}
       </span>
       <span className="ka-order-name">
-        {o.meno || 'Bez mena'} <WebTag zdroj={o.zdroj} kratko />
+        {o.meno || 'Bez mena'} <WebTag zdroj={o.zdroj} kratko /> <PlatbaTag platba={o.webPlatba} kratko />
       </span>
       {!kompakt && (
         <span className="ka-order-meta">

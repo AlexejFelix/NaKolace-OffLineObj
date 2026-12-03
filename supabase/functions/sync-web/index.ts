@@ -2,7 +2,8 @@
 // 1) Načíta celý katalóg z nakolace.sk (Payload /api/produkty, verejné čítanie) a uloží ho do products.
 // 2) Načíta otvorené objednávky (všetky okrem done a cancelled) od 19. 10. 2026 z /api/objednavky
 //    a /api/objednavky-tort (čítanie s API kľúčom) a NOVÉ vloží do orders + order_items.
-//    Už importovanú objednávku neprepisuje (úpravy v aplikácii ostanú).
+//    Už importovanú objednávku neprepisuje (úpravy v aplikácii ostanú) – výnimkou je stav platby
+//    z webu (web_payment_*), ten sa aktualizuje pri každom behu.
 // 3) Ak bola importovaná objednávka na webe zrušená (cancelled), nastaví ju v aplikácii na „zrusena“.
 // Na web nikdy nezapisuje. Volať ju smie iba plánovač so secret kľúčom (hlavička apikey).
 import { withSupabase } from 'npm:@supabase/server@1'
@@ -10,6 +11,7 @@ import {
   mapujObjednavku,
   mapujProdukt,
   mapujTortu,
+  platbaZWebu,
   type NovaObjednavkaRiadok,
   type ProduktPreObjednavku,
   type WebObjednavka,
@@ -59,7 +61,7 @@ export default {
     const teraz = new Date().toISOString()
     const suhrn = {
       produkty: 0,
-      objednavky: { najdene: 0, nove: 0, doplnene_polozky: 0, zrusene: 0 },
+      objednavky: { najdene: 0, nove: 0, doplnene_polozky: 0, platby: 0, zrusene: 0 },
       torty: { najdene: 0, nove: 0, zrusene: 0 },
       chyby: [] as string[],
     }
@@ -168,6 +170,36 @@ export default {
       return doplnene
     }
 
+    // Stav platby z webu pri už importovaných objednávkach (napr. zaplatená neskôr prevodom).
+    // Mení iba polia web_payment_*, web_paid_at a external_note – nič, čo sa upravuje v aplikácii.
+    async function aktualizujPlatby(web: WebObjednavka[]): Promise<number> {
+      if (web.length === 0) return 0
+      const { data: obj, error } = await db
+        .from('orders')
+        .select('id, external_id, web_payment_method, web_payment_status, web_paid_at, external_note')
+        .eq('source', 'web')
+        .in('external_id', web.map((o) => o.id))
+      if (error) throw error
+      const podlaId = new Map(web.map((o) => [o.id, o]))
+      const cas = (x: unknown) => (x ? new Date(x as string).getTime() : null)
+      let zmenene = 0
+      for (const o of obj ?? []) {
+        const zdroj = podlaId.get(o.external_id as string)
+        if (!zdroj) continue
+        const nove = platbaZWebu(zdroj)
+        const rovnake =
+          nove.web_payment_method === o.web_payment_method &&
+          nove.web_payment_status === o.web_payment_status &&
+          cas(nove.web_paid_at) === cas(o.web_paid_at) &&
+          nove.external_note === o.external_note
+        if (rovnake) continue
+        const { error: e } = await db.from('orders').update(nove).eq('id', o.id)
+        if (e) suhrn.chyby.push(`Platba ${o.external_id}: ${textChyby(e)}`)
+        else zmenene++
+      }
+      return zmenene
+    }
+
     async function vlozNove(zdroj: 'web' | 'web-torta', riadky: NovaObjednavkaRiadok[]): Promise<number> {
       if (riadky.length === 0) return 0
       const idcka = riadky.map((r) => r.objednavka.external_id as string)
@@ -207,6 +239,7 @@ export default {
       suhrn.objednavky.najdene = web.length
       suhrn.objednavky.nove = await vlozNove('web', web.map((o) => mapujObjednavku(o, podlaSlugu)))
       suhrn.objednavky.doplnene_polozky = await doplnProdukty(web)
+      suhrn.objednavky.platby = await aktualizujPlatby(web)
       suhrn.objednavky.zrusene = await zrusZrusene('web', 'objednavky')
     } catch (e) {
       suhrn.chyby.push(`Objednávky: ${textChyby(e)}`)

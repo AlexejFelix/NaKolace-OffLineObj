@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { euro } from '../lib/model'
+import { euro, popisWebPlatby } from '../lib/model'
 import {
   naKluc,
   nacitajRozsah,
@@ -154,7 +154,10 @@ export default function Tlac() {
                             <strong>{o.meno || 'Bez mena'}</strong>
                             {o.telefon && <> · {o.telefon}</>}
                           </span>
-                          <strong>{euro(sumaObjednavky(o))}</strong>
+                          <strong>
+                            {popisWebPlatby(o.webPlatba)?.druh === 'ok' && <span className="tl-paid">{popisWebPlatby(o.webPlatba)?.text} · </span>}
+                            {euro(sumaObjednavky(o))}
+                          </strong>
                         </div>
                         {o.prevzatie === 'dorucenie' && o.adresaDorucenia && (
                           <div className="tl-order-addr">Adresa: {o.adresaDorucenia}</div>

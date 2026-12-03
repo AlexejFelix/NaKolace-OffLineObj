@@ -17,6 +17,7 @@ import {
 } from '../lib/den'
 import DetailPanel from '../components/DetailPanel'
 import WebTag from '../components/WebTag'
+import PlatbaTag from '../components/PlatbaTag'
 import './Objednavky.css'
 
 function nadpisDna(datum: Date): string {
@@ -78,7 +79,7 @@ function Karta({ o, mena, onOpen }: { o: DenObjednavka; mena: Map<string, string
         )}
       </div>
       <div className="ob-name">
-        {o.meno || 'Bez mena'} <WebTag zdroj={o.zdroj} cislo={o.cisloWeb} />
+        {o.meno || 'Bez mena'} <WebTag zdroj={o.zdroj} cislo={o.cisloWeb} /> <PlatbaTag platba={o.webPlatba} />
       </div>
       {spolu > 0 && (
         <div className="ob-items">
