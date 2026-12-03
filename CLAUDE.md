@@ -91,7 +91,7 @@ Utolsó frissítés: 2026-11-02.
   - 2) minden rendelést, ami NEM `done` és NEM `cancelled`, 2026-10-19-től beszúr (`orders.source` = `web` / `web-torta`, `external_id`, `external_number`, `external_note`); a már importáltat NEM írja felül;
   - 3) ha egy importált rendelés a weben `cancelled` lett, az appban `zrusena` státuszt kap (csak a státusz változik); a webre soha nem ír;
   - a válasz (`net._http_response`): `{produkty, objednavky:{najdene,nove,doplnene_polozky,zrusene}, torty:{najdene,nove,zrusene}, chyby[]}`, 200 = rendben, 207 = részleges hiba;
-  - tételek allergénjei a termékből (`productSlug` → `products.slug`); fizetési mód nincs leképezve, csak az `external_note`-ban („Web: platba online / paid”).
+  - tételek allergénjei a termékből (`productSlug` → `products.slug`); a webes fizetés külön mezőkben: `web_payment_method` (cash/online), `web_payment_status` (pending/paid/failed/refunded), `web_paid_at` (0007-es SQL); ezeket (és az `external_note`-ot) minden futás frissíti a már importált rendeléseknél is. Az appban `PlatbaTag` címke (kártya, naptár, részletek), a protokolon és a nyomtatott listán „Zaplatené online – neinkasovať”.
 - Titok (Edge Functions → Secrets): **`PAYLOAD_API_KEY`** = egy csak olvasó (`uzivatel` szerepkörű) CMS-felhasználó API-kulcsa.
 - Időzítés: pg_cron + pg_net, 5 percenként (`sync-web-kazdych-5-minut`), a projekt URL és a secret kulcs a Vaultban (`project_url`, `secret_key`) – lásd a 0005-ös SQL B részét és https://supabase.com/docs/guides/functions/schedule-functions.
 - Frontend: „+ Z katalógu” választó (`src/components/KatalogPicker.*`, `src/lib/katalog.ts`), „web” címke (`src/components/WebTag.tsx`).

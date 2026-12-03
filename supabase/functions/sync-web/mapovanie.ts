@@ -26,6 +26,7 @@ export type WebObjednavka = {
   status?: string
   paymentStatus?: string
   paymentMethod?: string
+  paidAt?: string | null
   customerName?: string
   customerEmail?: string
   customerPhone?: string
@@ -143,14 +144,32 @@ function prevzatie(f: unknown): 'odber' | 'dorucenie' | null {
   return null
 }
 
+/**
+ * Platba z webu (Payload: paymentMethod cash|online, paymentStatus pending|paid|failed|refunded, paidAt).
+ * Tieto polia synchronizácia aktualizuje aj pri už importovaných objednávkach.
+ */
+export function platbaZWebu(o: WebObjednavka): {
+  web_payment_method: string | null
+  web_payment_status: string | null
+  web_paid_at: string | null
+  external_note: string | null
+} {
+  const text = [t(o.paymentMethod), t(o.paymentStatus)].filter(Boolean).join(' / ')
+  return {
+    web_payment_method: t(o.paymentMethod) || null,
+    web_payment_status: t(o.paymentStatus) || null,
+    web_paid_at: t(o.paidAt) || null,
+    external_note: text ? `Web: platba ${text}` : null,
+  }
+}
+
 export function mapujObjednavku(o: WebObjednavka, produkty: Map<string, ProduktPreObjednavku>): NovaObjednavkaRiadok {
-  const platba = [t(o.paymentMethod), t(o.paymentStatus)].filter(Boolean).join(' / ')
   return {
     objednavka: {
       source: 'web',
       external_id: o.id,
       external_number: t(o.orderNumber) || null,
-      external_note: platba ? `Web: platba ${platba}` : null,
+      ...platbaZWebu(o),
       created_at: o.createdAt ?? undefined,
       scheduled_at: o.requestedFor ?? null,
       fulfillment: prevzatie(o.fulfilment),

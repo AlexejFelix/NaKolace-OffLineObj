@@ -16,6 +16,7 @@ import {
   type ZaznamHistorie,
 } from '../lib/detail'
 import WebTag from './WebTag'
+import PlatbaTag from './PlatbaTag'
 import './DetailPanel.css'
 
 type Props = {
@@ -145,6 +146,7 @@ export default function DetailPanel({ id, mena, isAdmin, verzia, onClose, onZmen
                       </span>
                     )}
                     <WebTag zdroj={d.zdroj} cislo={d.cisloWeb} />
+                    <PlatbaTag platba={d.webPlatba} />
                   </div>
                 </div>
                 <button type="button" className="dp-close" aria-label="Zavrieť" onClick={onClose}>
