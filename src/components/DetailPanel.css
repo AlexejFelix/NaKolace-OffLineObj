@@ -409,3 +409,8 @@ button.dp-step:disabled {
     text-align: left;
   }
 }
+
+.dp-web {
+  background: #eef0ff;
+  color: #3a3f9e;
+}

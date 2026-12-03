@@ -15,6 +15,7 @@ import {
   type Detail,
   type ZaznamHistorie,
 } from '../lib/detail'
+import WebTag from './WebTag'
 import './DetailPanel.css'
 
 type Props = {
@@ -142,6 +143,7 @@ export default function DetailPanel({ id, mena, isAdmin, verzia, onClose, onZmen
                         {d.prevzatie === 'dorucenie' ? 'Doručenie' : 'Osobný odber'}
                       </span>
                     )}
+                    <WebTag zdroj={d.zdroj} cislo={d.cisloWeb} />
                   </div>
                 </div>
                 <button type="button" className="dp-close" aria-label="Zavrieť" onClick={onClose}>
@@ -225,6 +227,12 @@ export default function DetailPanel({ id, mena, isAdmin, verzia, onClose, onZmen
             </header>
 
             <div className="dp-body">
+              {d.zdroj !== 'telefon' && (
+                <div className="notice dp-web">
+                  Objednávka z webu nakolace.sk{d.cisloWeb ? ` č. ${d.cisloWeb}` : ''}
+                  {d.poznamkaWeb ? ` · ${d.poznamkaWeb}` : ''}
+                </div>
+              )}
               <dl className="dp-info">
                 <div>
                   <dt>Telefón</dt>

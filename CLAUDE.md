@@ -45,6 +45,7 @@ Utolsó frissítés: 2026-11-02.
 | `src/lib/detail.ts` | Egy rendelés részletei + napló + elküldött üzenetek; státuszműveletek; üzenetsablonok; WhatsApp-link; `odosliEmail` |
 | `src/pages/NovaObjednavka.*` | Új rendelés űrlapja |
 | `src/pages/Objednavky.*` | Napi Kanban-nézet. A `?d=YYYY-MM-DD` választja a napot, a `?o=<id>` nyitja meg a részletek panelt. Élő frissítés Supabase Realtime-mal. |
+| `src/components/KatalogPicker.*`, `src/lib/katalog.ts` | Termékválasztó a katalógusból |
 | `src/components/DetailPanel.*` | Részletek oldalpanel, e-mail-ablak (előnézet + küldés) |
 
 - `.env.local` minden gépen külön van (gitignore), és nincs a GitHubon.
@@ -54,7 +55,7 @@ Utolsó frissítés: 2026-11-02.
 - Projekt: **NaKolace-Objednavky**, ref `neymfrficyfktiiemstg`, NEOFEN szervezet, **ingyenes csomag**.
   - Egy hét használat nélkül szünetel; a dashboardon kell újraindítani.
 - Dashboard: `https://supabase.com/dashboard/project/neymfrficyfktiiemstg`
-- Az SQL-t a dashboard **SQL Editorában** futtatjuk. Lefutott: `0001_alap_sema.sql`, `0002_create_order.sql`, `0003_order_messages.sql`.
+- Az SQL-t a dashboard **SQL Editorában** futtatjuk. Lefutott: `0001_alap_sema.sql`, `0002_create_order.sql`, `0003_order_messages.sql` (csak a `claude/email-smtp` ágon van fájlként), `0004_update_order.sql`. Új: `0005_katalog_web.sql` (A rész: szerkezet; B rész: Vault + cron, kézzel kitöltendő).
 
 **Táblák**
 - `profiles`
@@ -81,6 +82,17 @@ Utolsó frissítés: 2026-11-02.
   - a **Function name** mezőt *telepítés előtt* kell kitölteni;
   - minden fájlnak benne kell lennie (Add File), különben „Module not found”.
 - A `SMTP_Test` próbafüggvény törölhető (a 465-ös port elérhetőségét bizonyította).
+
+## Katalógus és webes rendelések (nakolace.sk → app, csak olvasás)
+- A weboldal Payload REST API-ja: `https://nakolace.sk/api` (Payload 3.88.0). Az éles kód: `AlexejFelix/NaKolace-Dev1-Teszt`, `comgate-platba` ág, `nakolace-src/`.
+- Gyűjtemények: `produkty` (nyilvánosan olvasható), `objednavky` és `objednavky-tort` (csak belépve; API-kulcs fejléc: `Authorization: users API-Key <kulcs>`, ugyanezt használja a web is: `nakolace-src/src/services/cms.js`).
+- Szerverfüggvény: **`sync-web`** (`supabase/functions/sync-web/index.ts` + `mapovanie.ts`). „Verify JWT with legacy secret” KI; a hívót a `withSupabase({ auth: 'secret:*' })` ellenőrzi (secret kulcs az `apikey` fejlécben).
+  - 1) a teljes katalógust upsertolja a `products` táblába (`payload_id` szerint);
+  - 2) a `status = confirmed` (Potvrdená) rendeléseket 2026-10-19-től beszúrja (`orders.source` = `web` / `web-torta`, `external_id`, `external_number`, `external_note`); a már importáltat NEM írja felül;
+  - tételek allergénjei a termékből (`productSlug` → `products.slug`); fizetési mód nincs leképezve, csak az `external_note`-ban („Web: platba online / paid”).
+- Titok (Edge Functions → Secrets): **`PAYLOAD_API_KEY`** = egy csak olvasó (`uzivatel` szerepkörű) CMS-felhasználó API-kulcsa.
+- Időzítés: pg_cron + pg_net, 5 percenként (`sync-web-kazdych-5-minut`), a projekt URL és a secret kulcs a Vaultban (`project_url`, `secret_key`) – lásd a 0005-ös SQL B részét és https://supabase.com/docs/guides/functions/schedule-functions.
+- Frontend: „+ Z katalógu” választó (`src/components/KatalogPicker.*`, `src/lib/katalog.ts`), „web” címke (`src/components/WebTag.tsx`).
 
 ## E-mail (WebSupport)
 - SMTP: **`smtp.m1.websupport.sk`, 465-ös port, SSL (implicit TLS)**, a belépéshez a teljes e-mail-cím kell.
