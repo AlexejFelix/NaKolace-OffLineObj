@@ -45,7 +45,7 @@ const IkonaPlus = () => (
 )
 
 export default function Layout() {
-  const { profile, isAdmin, signOut } = useAuth()
+  const { profile, isAdmin, isEditor, signOut } = useAuth()
   const meno = profile?.full_name ?? ''
 
   return (
@@ -67,7 +67,7 @@ export default function Layout() {
           <span className="navbtn-label">Tlač</span>
         </NavLink>
         <div className="sidebar-bottom">
-          <span className="avatar" title={`${meno} · ${isAdmin ? 'Administrátor' : 'Používateľ'}`}>
+          <span className="avatar" title={`${meno} · ${isAdmin ? 'Administrátor' : isEditor ? 'Cukrár (PIN)' : 'Používateľ'}`}>
             {monogram(meno)}
           </span>
           <button type="button" className="navbtn" title="Odhlásiť sa" aria-label="Odhlásiť sa" onClick={() => void signOut()}>
