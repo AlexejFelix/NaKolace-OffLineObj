@@ -6,6 +6,7 @@ import {
   SPRAVY,
   nacitajDetail,
   nastavStav,
+  nastavZaplatene,
   odkazEmail,
   odkazWhatsApp,
   oznacObjednavkuHotovu,
@@ -199,6 +200,16 @@ export default function DetailPanel({ id, mena, isAdmin, verzia, onClose, onZmen
                   <Link to={`/upravit/${d.id}`} className="btn btn-secondary">
                     Upraviť
                   </Link>
+                )}
+                {isAdmin && d.stav !== 'zrusena' && !d.zaplateneRucne && d.webPlatba?.stav !== 'paid' && (
+                  <button type="button" className="btn btn-secondary" disabled={pracujem} onClick={() => void vykonaj(() => nastavZaplatene(d.id, true))}>
+                    Zaplatené
+                  </button>
+                )}
+                {isAdmin && d.zaplateneRucne && (
+                  <button type="button" className="btn btn-secondary" disabled={pracujem} onClick={() => void vykonaj(() => nastavZaplatene(d.id, false))}>
+                    Zrušiť „Zaplatené“
+                  </button>
                 )}
                 {isAdmin && d.stav !== 'zrusena' && !potvrdZrusenie && (
                   <button type="button" className="btn btn-secondary dp-danger" disabled={pracujem} onClick={() => setPotvrdZrusenie(true)}>

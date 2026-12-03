@@ -57,14 +57,21 @@ type RiadokObjednavky = {
   web_payment_method: string | null
   web_payment_status: string | null
   web_paid_at: string | null
+  paid_at: string | null
   order_items: RiadokPolozky[] | null
 }
 
+/**
+ * Stav platby objednávky: ručne označená „Zaplatené“ (paid_at, 0008) má prednosť,
+ * inak stav platby z webu (web_payment_*). Telefonická bez označenia → null (nič sa nezobrazí).
+ */
 export function webPlatba(o: {
   web_payment_method: string | null
   web_payment_status: string | null
   web_paid_at: string | null
+  paid_at?: string | null
 }): WebPlatba | null {
+  if (o.paid_at) return { sposob: o.web_payment_method, stav: 'paid', kedy: new Date(o.paid_at) }
   if (!o.web_payment_status && !o.web_payment_method) return null
   return {
     sposob: o.web_payment_method,
@@ -104,7 +111,7 @@ export async function nacitajRozsah(od: Date, doDna: Date): Promise<DenObjednavk
   const { data, error } = await supabase
     .from('orders')
     .select(
-      'id, scheduled_at, customer_name, phone, delivery_address, fulfillment, status, delivery_fee, discount, completed_by, source, external_number, web_payment_method, web_payment_status, web_paid_at, order_items(id, position, name, quantity, unit_price, configuration, allergens, status, made_by)',
+      'id, scheduled_at, customer_name, phone, delivery_address, fulfillment, status, delivery_fee, discount, completed_by, source, external_number, web_payment_method, web_payment_status, web_paid_at, paid_at, order_items(id, position, name, quantity, unit_price, configuration, allergens, status, made_by)',
     )
     .gte('scheduled_at', od.toISOString())
     .lt('scheduled_at', doDna.toISOString())
