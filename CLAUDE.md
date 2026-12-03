@@ -55,7 +55,7 @@ Utolsó frissítés: 2026-11-02.
 - Projekt: **NaKolace-Objednavky**, ref `neymfrficyfktiiemstg`, NEOFEN szervezet, **ingyenes csomag**.
   - Egy hét használat nélkül szünetel; a dashboardon kell újraindítani.
 - Dashboard: `https://supabase.com/dashboard/project/neymfrficyfktiiemstg`
-- Az SQL-t a dashboard **SQL Editorában** futtatjuk. Lefutott: `0001_alap_sema.sql`, `0002_create_order.sql`, `0003_order_messages.sql` (csak a `claude/email-smtp` ágon van fájlként), `0004_update_order.sql`. Új: `0005_katalog_web.sql` (A rész: szerkezet; B rész: Vault + cron, kézzel kitöltendő).
+- Az SQL-t a dashboard **SQL Editorában** futtatjuk. Lefutott: `0001_alap_sema.sql`, `0002_create_order.sql`, `0003_order_messages.sql` (csak a `claude/email-smtp` ágon van fájlként), `0004_update_order.sql`. `0005_katalog_web.sql` (A rész: szerkezet; B rész: Vault + cron, kézzel lefuttatva), `0007_web_platba.sql` (2026-12-03).
 
 **Táblák**
 - `profiles`
@@ -93,7 +93,7 @@ Utolsó frissítés: 2026-11-02.
   - a válasz (`net._http_response`): `{produkty, objednavky:{najdene,nove,doplnene_polozky,zrusene}, torty:{najdene,nove,zrusene}, chyby[]}`, 200 = rendben, 207 = részleges hiba;
   - tételek allergénjei a termékből (`productSlug` → `products.slug`); a webes fizetés külön mezőkben: `web_payment_method` (cash/online), `web_payment_status` (pending/paid/failed/refunded), `web_paid_at` (0007-es SQL); ezeket (és az `external_note`-ot) minden futás frissíti a már importált rendeléseknél is. Az appban `PlatbaTag` címke (kártya, naptár, részletek), a protokolon és a nyomtatott listán „Zaplatené online – neinkasovať”.
 - Titok (Edge Functions → Secrets): **`PAYLOAD_API_KEY`** = egy csak olvasó (`uzivatel` szerepkörű) CMS-felhasználó API-kulcsa.
-- Időzítés: pg_cron + pg_net, 5 percenként (`sync-web-kazdych-5-minut`), a projekt URL és a secret kulcs a Vaultban (`project_url`, `secret_key`) – lásd a 0005-ös SQL B részét és https://supabase.com/docs/guides/functions/schedule-functions.
+- Időzítés: pg_cron + pg_net, 5 percenként (`sync-web-kazdych-5-minut`, job id 1, `timeout_milliseconds := 30000` – az alap 5 s kevés volt, 2026-12-03), a projekt URL és a secret kulcs a Vaultban (`project_url`, `secret_key`) – lásd a 0005-ös SQL B részét és https://supabase.com/docs/guides/functions/schedule-functions.
 - Frontend: „+ Z katalógu” választó (`src/components/KatalogPicker.*`, `src/lib/katalog.ts`), „web” címke (`src/components/WebTag.tsx`).
 
 ## E-mail (WebSupport)
