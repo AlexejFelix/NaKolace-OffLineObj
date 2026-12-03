@@ -2,8 +2,9 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { useAuth } from '../lib/auth'
 import { supabase } from '../lib/supabase'
-import { STAVY, type Stav } from '../lib/model'
+import { STAVY, euro, type Stav } from '../lib/model'
 import {
+  chybaCena,
   naKluc,
   nacitajMena,
   nacitajRozsah,
@@ -13,6 +14,7 @@ import {
   zKluca,
   zaciatokDna,
   zaciatokTyzdna,
+  sumaTovaru,
   type DenObjednavka,
 } from '../lib/den'
 import DetailPanel from '../components/DetailPanel'
@@ -160,6 +162,24 @@ export default function Kalendar() {
   )
   const pocetZrusenych = nacitava || !vysledok ? 0 : vysledok.objednavky.filter((o) => o.stav === 'zrusena').length
 
+  // Súhrn za obdobie (len admin): týždeň = 7 dní, mesiac = iba dni daného mesiaca. Zrušené sa nerátajú nikdy.
+  const suhrn = useMemo(() => {
+    if (nacitava || !vysledok) return null
+    const vObdobi = vysledok.objednavky.filter(
+      (o) =>
+        o.stav !== 'zrusena' &&
+        o.cas !== null &&
+        (pohlad === 'tyzden' ||
+          (o.cas.getMonth() === kotva.getMonth() && o.cas.getFullYear() === kotva.getFullYear())),
+    )
+    return {
+      pocet: vObdobi.length,
+      tovar: vObdobi.reduce((s, o) => s + sumaTovaru(o), 0),
+      doprava: vObdobi.reduce((s, o) => s + o.doprava, 0),
+      bezCeny: vObdobi.filter(chybaCena).length,
+    }
+  }, [nacitava, vysledok, pohlad, kotva])
+
   const poDnoch = useMemo(() => {
     const m = new Map<string, DenObjednavka[]>()
     for (const o of objednavky) {
@@ -258,6 +278,28 @@ export default function Kalendar() {
           </button>
         </div>
       </div>
+
+      {isAdmin && suhrn && (
+        <div className="ka-suhrn" aria-label={pohlad === 'tyzden' ? 'Súhrn za týždeň' : 'Súhrn za mesiac'}>
+          <div>
+            <span className="ka-suhrn-label">Tovar {pohlad === 'tyzden' ? 'za týždeň' : 'za mesiac'}</span>
+            <strong className="ka-suhrn-suma">{euro(suhrn.tovar)}</strong>
+          </div>
+          <div>
+            <span className="ka-suhrn-label">Doprava</span>
+            <strong>{euro(suhrn.doprava)}</strong>
+          </div>
+          <div>
+            <span className="ka-suhrn-label">Objednávky</span>
+            <strong>{suhrn.pocet}</strong>
+          </div>
+          {suhrn.bezCeny > 0 && (
+            <div className="ka-suhrn-warn">
+              {suhrn.bezCeny} {tvar(suhrn.bezCeny, 'objednávka', 'objednávky', 'objednávok')} bez ceny – suma je neúplná
+            </div>
+          )}
+        </div>
+      )}
 
       {vysledok?.chyba && !nacitava && (
         <div className="notice notice-error" role="alert">
