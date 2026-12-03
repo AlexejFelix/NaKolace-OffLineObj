@@ -149,6 +149,17 @@ export async function nacitajMena(): Promise<Map<string, string>> {
   return new Map((data ?? []).map((p) => [p.id as string, (p.full_name as string) ?? '']))
 }
 
+/** Hodnota tovaru objednávky bez dopravy: položky − zľava (nie menej ako 0). */
+export function sumaTovaru(o: DenObjednavka): number {
+  const polozky = o.polozky.reduce((s, p) => s + (p.cena ?? 0) * p.mnozstvo, 0)
+  return Math.max(0, polozky - o.zlava)
+}
+
+/** Objednávka, pri ktorej chýba cena aspoň jednej položky (alebo nemá žiadnu položku). */
+export function chybaCena(o: DenObjednavka): boolean {
+  return o.polozky.length === 0 || o.polozky.some((p) => p.cena === null)
+}
+
 export function sumaObjednavky(o: DenObjednavka): number {
   const polozky = o.polozky.reduce((s, p) => s + (p.cena ?? 0) * p.mnozstvo, 0)
   return Math.max(0, polozky - o.zlava + o.doprava)
