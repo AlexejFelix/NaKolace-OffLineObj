@@ -397,17 +397,19 @@ function Formular({ povodna }: { povodna?: Detail }) {
                   <div className="field">
                     Množstvo
                     <div className="no-qty">
-                      <button type="button" aria-label="Menej" onClick={() => upravPolozku(p.kluc, { mnozstvo: Math.max(1, p.mnozstvo - 1) })}>
+                      <button type="button" aria-label="Menej" onClick={() => upravPolozku(p.kluc, { mnozstvoText: undefined, mnozstvo: Math.max(1, p.mnozstvo - 1) })}>
                         −
                       </button>
                       <input
                         type="text"
                         inputMode="decimal"
                         aria-label="Množstvo"
-                        value={naText(p.mnozstvo)}
-                        onChange={(e) => upravPolozku(p.kluc, { mnozstvo: naCislo(e.target.value) ?? 0 })}
+                        value={p.mnozstvoText ?? naText(p.mnozstvo)}
+                        onChange={(e) =>
+                          upravPolozku(p.kluc, { mnozstvoText: e.target.value, mnozstvo: naCislo(e.target.value) ?? 0 })
+                        }
                       />
-                      <button type="button" aria-label="Viac" onClick={() => upravPolozku(p.kluc, { mnozstvo: p.mnozstvo + 1 })}>
+                      <button type="button" aria-label="Viac" onClick={() => upravPolozku(p.kluc, { mnozstvoText: undefined, mnozstvo: p.mnozstvo + 1 })}>
                         +
                       </button>
                     </div>
@@ -418,8 +420,8 @@ function Formular({ povodna }: { povodna?: Detail }) {
                       className="input"
                       type="text"
                       inputMode="decimal"
-                      value={naText(p.cena)}
-                      onChange={(e) => upravPolozku(p.kluc, { cena: naCislo(e.target.value) })}
+                      value={p.cenaText ?? naText(p.cena)}
+                      onChange={(e) => upravPolozku(p.kluc, { cenaText: e.target.value, cena: naCislo(e.target.value) })}
                     />
                   </label>
                   <div className="no-line-sum">{euro((p.cena ?? 0) * p.mnozstvo)}</div>
