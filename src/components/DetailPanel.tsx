@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ALERGENY, PLATBY, STAVY, euro, type Stav } from '../lib/model'
 import { monogram, tvar } from '../lib/den'
+import { useAuth } from '../lib/auth'
 import {
   SPRAVY,
   nacitajDetail,
@@ -14,6 +15,7 @@ import {
   zostavSpravu,
   type Detail,
   type ZaznamHistorie,
+  type ZaznamUpravy,
 } from '../lib/detail'
 import WebTag from './WebTag'
 import PlatbaTag from './PlatbaTag'
@@ -50,11 +52,27 @@ function nazovAlergenu(c: number): string {
 
 type Nacitanie = { id: string; verzia: number; detail: Detail | null; chyba: string | null }
 
+const NAZVY_POLI: Record<string, string> = {
+  scheduled_at: 'Termín',
+  fulfillment: 'Prevzatie',
+  customer_name: 'Meno',
+  phone: 'Telefón',
+  email: 'E-mail',
+  home_address: 'Adresa bydliska',
+  delivery_address: 'Adresa doručenia',
+  ico: 'IČO',
+  note: 'Poznámka',
+  delivery_fee: 'Doprava',
+  discount: 'Zľava',
+  payment_method: 'Platba',
+}
+
 export default function DetailPanel({ id, mena, isAdmin, verzia, onClose, onZmena }: Props) {
   const [nacitanie, setNacitanie] = useState<Nacitanie | null>(null)
   const [pracujem, setPracujem] = useState(false)
   const [chybaAkcie, setChybaAkcie] = useState<string | null>(null)
   const [potvrdZrusenie, setPotvrdZrusenie] = useState(false)
+  const { mozeUpravovat } = useAuth()
 
   useEffect(() => {
     let aktivne = true
@@ -105,6 +123,19 @@ export default function DetailPanel({ id, mena, isAdmin, verzia, onClose, onZmen
       return `${kto}${p?.nazov || 'položka'} → ${STAVY[h.novy]}`
     }
     return `${kto}→ ${STAVY[h.novy]}`
+  }
+
+  function popisUpravy(u: ZaznamUpravy): string {
+    const kto = u.kto ? `${meno(u.kto)} · ` : ''
+    const casti: string[] = []
+    if (u.polia.length) casti.push(`upravené: ${u.polia.map((f) => NAZVY_POLI[f] ?? f).join(', ')}`)
+    const pol = [
+      ...u.pridane.map((n) => `+${n || 'položka'}`),
+      ...u.odobrate.map((n) => `−${n || 'položka'}`),
+    ]
+    if (u.zmenene.length) pol.push(`zmenené: ${u.zmenene.join(', ')}`)
+    if (pol.length) casti.push(`položky: ${pol.join(', ')}`)
+    return `${kto}${casti.join('; ') || 'upravené'}`
   }
 
   return (
@@ -195,7 +226,7 @@ export default function DetailPanel({ id, mena, isAdmin, verzia, onClose, onZmen
                     Označiť ako hotovú
                   </button>
                 )}
-                {isAdmin && (
+                {mozeUpravovat && (
                   <Link to={`/upravit/${d.id}`} className="btn btn-secondary">
                     Upraviť
                   </Link>
@@ -365,11 +396,16 @@ export default function DetailPanel({ id, mena, isAdmin, verzia, onClose, onZmen
                   <h3 className="dp-history-title">História</h3>
                   <div className="dp-history">
                     <span>{kratkyCas(d.vytvorena)} · prijatá</span>
-                    {d.historia.map((h) => (
-                      <span key={h.id}>
-                        {kratkyCas(h.kedy)} · {popisHistorie(h)}
-                      </span>
-                    ))}
+                    {[
+                      ...d.historia.map((h) => ({ kluc: `s${h.id}`, kedy: h.kedy, text: popisHistorie(h) })),
+                      ...d.upravy.map((u) => ({ kluc: `u${u.id}`, kedy: u.kedy, text: popisUpravy(u) })),
+                    ]
+                      .sort((a, b) => a.kedy.getTime() - b.kedy.getTime())
+                      .map((h) => (
+                        <span key={h.kluc}>
+                          {kratkyCas(h.kedy)} · {h.text}
+                        </span>
+                      ))}
                   </div>
                 </section>
               </div>
