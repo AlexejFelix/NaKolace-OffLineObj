@@ -16,6 +16,7 @@ import {
   type DenObjednavka,
 } from '../lib/den'
 import DetailPanel from '../components/DetailPanel'
+import WebTag from '../components/WebTag'
 import './Objednavky.css'
 
 function nadpisDna(datum: Date): string {
@@ -76,7 +77,9 @@ function Karta({ o, mena, onOpen }: { o: DenObjednavka; mena: Map<string, string
           </span>
         )}
       </div>
-      <div className="ob-name">{o.meno || 'Bez mena'}</div>
+      <div className="ob-name">
+        {o.meno || 'Bez mena'} <WebTag zdroj={o.zdroj} cislo={o.cisloWeb} />
+      </div>
       {spolu > 0 && (
         <div className="ob-items">
           {o.polozky.slice(0, 3).map((p) => (

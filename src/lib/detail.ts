@@ -1,8 +1,9 @@
 import { supabase } from './supabase'
-import { euro, type Platba, type Prevzatie, type Stav } from './model'
+import { euro, type Platba, type Prevzatie, type Stav, type Zdroj } from './model'
 
 export type DetailPolozka = {
   id: string
+  productId: string | null
   nazov: string
   mnozstvo: number
   cena: number | null
@@ -38,12 +39,16 @@ export type Detail = {
   platba: Platba | null
   stav: Stav
   completedBy: string | null
+  zdroj: Zdroj
+  cisloWeb: string
+  poznamkaWeb: string
   polozky: DetailPolozka[]
   historia: ZaznamHistorie[]
 }
 
 type RiadokPolozky = {
   id: string
+  product_id: string | null
   position: number
   name: string | null
   quantity: number | string
@@ -71,6 +76,9 @@ type RiadokObjednavky = {
   payment_method: Platba | null
   status: Stav
   completed_by: string | null
+  source: Zdroj | null
+  external_number: string | null
+  external_note: string | null
   order_items: RiadokPolozky[] | null
 }
 
@@ -88,7 +96,7 @@ export async function nacitajDetail(id: string): Promise<Detail | null> {
     supabase
       .from('orders')
       .select(
-        'id, created_at, scheduled_at, fulfillment, customer_name, phone, email, home_address, delivery_address, ico, note, delivery_fee, discount, payment_method, status, completed_by, order_items(id, position, name, quantity, unit_price, configuration, allergens, status, made_by)',
+        'id, created_at, scheduled_at, fulfillment, customer_name, phone, email, home_address, delivery_address, ico, note, delivery_fee, discount, payment_method, status, completed_by, source, external_number, external_note, order_items(id, product_id, position, name, quantity, unit_price, configuration, allergens, status, made_by)',
       )
       .eq('id', id)
       .maybeSingle(),
@@ -121,10 +129,14 @@ export async function nacitajDetail(id: string): Promise<Detail | null> {
     platba: o.payment_method,
     stav: o.status,
     completedBy: o.completed_by,
+    zdroj: o.source ?? 'telefon',
+    cisloWeb: o.external_number ?? '',
+    poznamkaWeb: o.external_note ?? '',
     polozky: [...(o.order_items ?? [])]
       .sort((a, b) => a.position - b.position)
       .map((p) => ({
         id: p.id,
+        productId: p.product_id,
         nazov: p.name ?? '',
         mnozstvo: Number(p.quantity) || 0,
         cena: p.unit_price === null ? null : Number(p.unit_price),

@@ -1,0 +1,139 @@
+.kp-root {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 40px 16px;
+}
+
+.kp-overlay {
+  position: absolute;
+  inset: 0;
+  background: rgba(31, 27, 34, 0.32);
+}
+
+.kp-dialog {
+  position: relative;
+  width: 100%;
+  max-width: 640px;
+  max-height: calc(100vh - 80px);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  background: var(--surface);
+  border-radius: 18px;
+  box-shadow: 0 12px 40px rgba(31, 27, 34, 0.22);
+  padding: 20px;
+}
+
+.kp-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.kp-head h3 {
+  font-family: var(--font-ui);
+  font-size: 17px;
+}
+
+.kp-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.kp-list {
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 120px;
+}
+
+.kp-empty {
+  padding: 24px;
+  text-align: center;
+  color: var(--text-muted);
+  font-size: 14px;
+}
+
+.kp-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 1px solid #efecf1;
+  border-radius: 12px;
+}
+
+.kp-item.is-off {
+  opacity: 0.55;
+}
+
+.kp-item-main {
+  min-width: 0;
+}
+
+.kp-name {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.kp-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.kp-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.kp-btn {
+  height: 32px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 1.5px solid var(--brand);
+  background: var(--surface);
+  color: var(--brand);
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.kp-btn:hover {
+  background: var(--brand-soft);
+}
+
+@media (max-width: 760px) {
+  .kp-root {
+    padding: 0;
+  }
+
+  .kp-dialog {
+    max-height: 100vh;
+    height: 100%;
+    border-radius: 0;
+  }
+
+  .kp-item {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .kp-actions {
+    justify-content: flex-start;
+  }
+}

@@ -1,5 +1,5 @@
 import { supabase } from './supabase'
-import type { Prevzatie, Stav } from './model'
+import type { Prevzatie, Stav, Zdroj } from './model'
 
 export type DenPolozka = {
   id: string
@@ -23,6 +23,8 @@ export type DenObjednavka = {
   doprava: number
   zlava: number
   completedBy: string | null
+  zdroj: Zdroj
+  cisloWeb: string
   polozky: DenPolozka[]
 }
 
@@ -49,6 +51,8 @@ type RiadokObjednavky = {
   delivery_fee: number | string
   discount: number | string
   completed_by: string | null
+  source: Zdroj | null
+  external_number: string | null
   order_items: RiadokPolozky[] | null
 }
 
@@ -83,7 +87,7 @@ export async function nacitajRozsah(od: Date, doDna: Date): Promise<DenObjednavk
   const { data, error } = await supabase
     .from('orders')
     .select(
-      'id, scheduled_at, customer_name, phone, delivery_address, fulfillment, status, delivery_fee, discount, completed_by, order_items(id, position, name, quantity, unit_price, configuration, allergens, status, made_by)',
+      'id, scheduled_at, customer_name, phone, delivery_address, fulfillment, status, delivery_fee, discount, completed_by, source, external_number, order_items(id, position, name, quantity, unit_price, configuration, allergens, status, made_by)',
     )
     .gte('scheduled_at', od.toISOString())
     .lt('scheduled_at', doDna.toISOString())
@@ -103,6 +107,8 @@ export async function nacitajRozsah(od: Date, doDna: Date): Promise<DenObjednavk
     doprava: Number(o.delivery_fee) || 0,
     zlava: Number(o.discount) || 0,
     completedBy: o.completed_by,
+    zdroj: o.source ?? 'telefon',
+    cisloWeb: o.external_number ?? '',
     polozky: [...(o.order_items ?? [])]
       .sort((a, b) => a.position - b.position)
       .map((p) => ({

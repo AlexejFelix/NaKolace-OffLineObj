@@ -241,3 +241,9 @@ button.alg[aria-pressed='true'] {
   background: var(--danger-bg);
   color: var(--danger-text);
 }
+
+.tag-web {
+  background: #eef0ff;
+  color: #3a3f9e;
+  white-space: nowrap;
+}

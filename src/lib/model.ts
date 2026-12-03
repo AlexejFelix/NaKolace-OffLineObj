@@ -17,6 +17,8 @@ export const ALERGENY: { cislo: number; nazov: string }[] = [
 
 export type Prevzatie = 'odber' | 'dorucenie'
 export type Platba = 'hotovost' | 'karta' | 'prevod' | 'qr'
+export type Zdroj = 'telefon' | 'web' | 'web-torta'
+
 export type Stav = 'prijata' | 'skontrolovana' | 'hotova' | 'zrusena'
 
 export const PLATBY: { kod: Platba; nazov: string }[] = [

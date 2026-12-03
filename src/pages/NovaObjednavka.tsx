@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import {
   ALERGENY,
@@ -14,6 +14,7 @@ import {
 import { najdiKolizie, ulozObjednavku, upravObjednavku, type Kolizia } from '../lib/objednavky'
 import { nacitajDetail, type Detail } from '../lib/detail'
 import { naKluc } from '../lib/den'
+import KatalogPicker, { type VybranaPolozka } from '../components/KatalogPicker'
 import './NovaObjednavka.css'
 
 function novyKluc(): string {
@@ -100,7 +101,7 @@ function Formular({ povodna }: { povodna?: Detail }) {
       ? povodna.polozky.map((p) => ({
           kluc: p.id,
           id: p.id,
-          productId: null,
+          productId: p.productId,
           nazov: p.nazov,
           mnozstvo: p.mnozstvo,
           cena: p.cena,
@@ -110,6 +111,25 @@ function Formular({ povodna }: { povodna?: Detail }) {
       : [prazdnaPolozka()],
   )
   const [otvoreneAlergeny, setOtvoreneAlergeny] = useState<string | null>(null)
+  const [katalog, setKatalog] = useState(false)
+  const zavriKatalog = useCallback(() => setKatalog(false), [])
+
+  function pridajZKatalogu(v: VybranaPolozka) {
+    const nova: PolozkaFormular = {
+      kluc: novyKluc(),
+      productId: v.productId,
+      nazov: v.nazov,
+      mnozstvo: 1,
+      cena: v.cena,
+      konfiguracia: '',
+      alergeny: v.alergeny,
+    }
+    // jediná prázdna položka sa nahradí, inak sa nová pridá na koniec
+    setPolozky((z) =>
+      z.length === 1 && !z[0].id && !z[0].nazov.trim() && z[0].cena === null ? [nova] : [...z, nova],
+    )
+    setKatalog(false)
+  }
 
   const [poznamka, setPoznamka] = useState(povodna?.poznamka ?? '')
   const [platba, setPlatba] = useState<Platba | null>(povodna?.platba ?? null)
@@ -357,7 +377,7 @@ function Formular({ povodna }: { povodna?: Detail }) {
                 <span className="step-num">3</span>Položky
               </h2>
               <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                <button type="button" className="btn btn-outline" disabled title="Katalóg nakolace.sk sa ešte pripája">
+                <button type="button" className="btn btn-outline" onClick={() => setKatalog(true)}>
                   + Z katalógu
                 </button>
                 <button type="button" className="btn btn-secondary" onClick={() => setPolozky((z) => [...z, prazdnaPolozka()])}>
@@ -365,6 +385,7 @@ function Formular({ povodna }: { povodna?: Detail }) {
                 </button>
               </div>
             </div>
+            {katalog && <KatalogPicker onVyber={pridajZKatalogu} onClose={zavriKatalog} />}
 
             {polozky.map((p) => (
               <div className="no-item" key={p.kluc}>
