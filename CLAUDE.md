@@ -105,6 +105,7 @@ Utolsó frissítés: 2026-11-02.
   - **DKIM:** az aláírás be van kapcsolva, a kulcs a `mail._domainkey`-ben van.
   - **DMARC:** `v=DMARC1; p=none; …`
   - Az `spf2.0/pra…` sor régi (Sender ID), nem kell hozzányúlni.
+- **GeoIP (2026-12-04):** a WebSupport alapból csak CZ/SK/HU/AT IP-ről engedi az e-mail-belépést (SMTP-t is). A Supabase Edge Function külföldi adatközpontból jön → `535 5.7.8 authentication failed`, pedig a jelszó jó (a Mac-ről curl-lel 235). Megoldás: az `objednavky@nakolace.sk` fióknál a GeoIP-védelem KIKAPCSOLVA → ehhez erős jelszó kell.
 - Hátravan: az első éles levél fejlécében ellenőrizni, hogy az SPF, a DKIM és a DMARC is „pass”.
 
 ## Állapot (2026-11-02)
