@@ -1,6 +1,6 @@
 -- 0009: „Zaplatené“ smie meniť IBA admin (predtým admin aj editor). Inak rovnaké ako 0008.
 -- paid_at = kedy bola označená ako zaplatená (null = nie je označená), paid_by = kto to označil.
--- Meniť sa dá iba funkciou nastav_zaplatene (admin alebo editor, pozri 0006 moze_upravovat);
+-- Meniť sa dá iba funkciou nastav_zaplatene, a to iba adminovi (is_admin z 0001);
 -- každá zmena sa zapíše do histórie úprav (order_edit_log).
 
 create or replace function public.nastav_zaplatene(p_id uuid, p_zaplatene boolean)
